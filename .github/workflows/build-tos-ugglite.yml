@@ -1,0 +1,60 @@
+name: Build TOS Mod (AEX v6.7 - ugglite)
+
+on:
+  workflow_dispatch:
+    inputs:
+      aex_url:
+        description: "URL AospExtended v6.7 ugglite"
+        required: true
+        default: "https://sourceforge.net/projects/ugglite-pie/files/AospExtended-v6.7-ugglite-20190908-1202-UNOFFICIAL.zip/download"
+      rom_version:
+        description: "Versi build TOS"
+        required: true
+        default: "1.0-A9"
+
+jobs:
+  build-tos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y \
+            android-sdk-libsparse-utils \
+            e2fsprogs \
+            unzip \
+            zip \
+            curl \
+            brotli \
+            file
+          mkdir -p "$HOME/tools/bin"
+          curl -fsSL "https://raw.githubusercontent.com/xpirt/sdat2img/master/sdat2img.py" -o "$HOME/tools/bin/sdat2img.py"
+          chmod +x "$HOME/tools/bin/sdat2img.py"
+
+      - name: Download & extract AEX v6.7
+        env:
+          AEX_URL: "${{ github.event.inputs.aex_url }}"
+        run: |
+          set -e
+          mkdir -p "$HOME/tos/extracted" "$HOME/tos/mnt" "$HOME/tos/out"
+          curl -fL -sS "$AEX_URL" -o "$HOME/tos/aex.zip"
+          unzip -t "$HOME/tos/aex.zip" >/dev/null
+          unzip -qo "$HOME/tos/aex.zip" -d "$HOME/tos/extracted"
+
+      - name: Patch & repack TOS
+        env:
+          ROM_VERSION: "${{ github.event.inputs.rom_version }}"
+        run: |
+          chmod +x "$GITHUB_WORKSPACE/scripts/tos_patch.sh"
+          "$GITHUB_WORKSPACE/scripts/tos_patch.sh"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TOS-ugglite-AEX-v6.7
+          path: /home/runner/tos/out/TOS-ugglite-AEX-v6.7.zip
+          if-no-files-found: error
